@@ -82,6 +82,18 @@ test("Export image saves the whole diagram as a sharp JPG or PNG, whatever part 
   expect(pngShot.inked.every((n) => n > 50)).toBe(true);
 });
 
+test("the export notice matches the encoded PNG when a large canvas needs fractional scaling", async ({ page }) => {
+  // With padding this spans 8,660 × 278 CSS pixels. The side limit scales
+  // the height to 525.95 pixels, which the canvas stores as 525.
+  const nodes = WIDE.nodes.map((card, i) => ({ ...card, position: { x: i * 760, y: 0 } }));
+  await seed(page, { nodes, edges: WIDE.edges });
+  await openEditor(page);
+  const png = await exportAs(page, "PNG image");
+  const shot = await inspect(page, (await png.path())!, "image/png");
+  expect(shot.width).toBe(16_384);
+  await expect(page.getByRole("status").filter({ hasText: `Exported wireflow.png (${shot.width} × ${shot.height} px).` })).toBeVisible();
+});
+
 test("the card images and labels are in the export (the image isn't blank where cards are)", async ({ page }) => {
   await seed(page, { nodes: WIDE.nodes.slice(0, 1), edges: [] });
   await openEditor(page);
