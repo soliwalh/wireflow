@@ -51,7 +51,15 @@ type Obj = Record<string, unknown>;
 const isObject = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === "string" && v !== "";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
+const text = (v: unknown, max: number) => {
+  if (typeof v !== "string") return undefined;
+  if (v.length <= max) return v;
+  // Keep the UTF-16 budget without splitting a valid surrogate pair on save.
+  const left = v.charCodeAt(max - 1);
+  const right = v.charCodeAt(max);
+  const split = left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff;
+  return v.slice(0, split ? max - 1 : max);
+};
 
 export const MAX_LABEL = 200;
 export const COLOR_RE = /^#[0-9a-f]{6}$/;

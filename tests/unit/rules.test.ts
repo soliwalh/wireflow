@@ -165,3 +165,22 @@ describe("diagram rules (the save boundary)", () => {
     }
   });
 });
+
+describe("Unicode at the save boundary", () => {
+  const crop = "a".repeat(199);
+  for (const [name, input, expected] of [
+    ["bisected pair", crop + "🌱", crop],
+    ["exact fit", "a".repeat(198) + "🌱", "a".repeat(198) + "🌱"],
+    ["pair outside", "a".repeat(200) + "🌱", "a".repeat(200)],
+    ["BMP overflow", "b".repeat(201), "b".repeat(200)],
+  ]) {
+    it("keeps complete characters on save and reopen for " + name, () => {
+      const source = { nodes: [card("a"), card("b")], edges: [edge("e", "a", "b", { label: input })] };
+      const { diagram } = enforceRules(source);
+      expect(diagram.edges[0].label).toBe(expected);
+      expect(source.edges[0].label).toBe(input);
+      const saved = serialize(diagram);
+      expect(enforceRules(JSON.parse(saved)).diagram.edges[0].label).toBe(expected);
+    });
+  }
+});
