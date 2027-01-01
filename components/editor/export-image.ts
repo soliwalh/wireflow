@@ -7,7 +7,7 @@
 // html-to-image on .react-flow__viewport (pinned to 1.11.11, the version that
 // example names as the last one that exports images correctly).
 import { getViewportForBounds, type Rect } from "@xyflow/react";
-import { toJpeg, toPng } from "html-to-image";
+import { toCanvas } from "html-to-image";
 
 export type ImageFormat = "jpg" | "png";
 
@@ -44,8 +44,11 @@ export async function renderImage(viewport: HTMLElement, bounds: Rect, format: I
     filter: (node: HTMLElement) =>
       !node.classList?.contains("react-flow__handle") && !node.classList?.contains("react-flow__resize-control"),
   };
-  const url = format === "jpg" ? await toJpeg(viewport, { ...options, quality: 0.95 }) : await toPng(viewport, options);
-  return { url, width: Math.round(width * pixelRatio), height: Math.round(height * pixelRatio) };
+  // Fractional scaling can produce non-integer dimensions. Report the canvas
+  // that was actually encoded, as the browser truncates its backing size.
+  const canvas = await toCanvas(viewport, options);
+  const url = format === "jpg" ? canvas.toDataURL("image/jpeg", 0.95) : canvas.toDataURL();
+  return { url, width: canvas.width, height: canvas.height };
 }
 
 export function download(url: string, name: string) {

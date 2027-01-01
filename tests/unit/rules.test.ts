@@ -99,6 +99,21 @@ describe("diagram rules (the save boundary)", () => {
     expect(order.indexOf("g2")).toBeLessThan(order.indexOf("in-g2"));
   });
 
+  it("keeps descendants attached when they precede a loop in the parent chain", () => {
+    const members = [card("screen", 10, 40, { parentId: "nested" }), group("nested", 20, 40, { parentId: "b" })];
+    const loop = [group("a", 0, 0, { parentId: "b" }), group("b", 0, 0, { parentId: "a" })];
+    const repaired = enforceRules({ nodes: [...members, ...loop], edges: [] });
+    expect(repaired).toEqual(enforceRules({ nodes: [...loop, ...members], edges: [] }));
+    expect(repaired.dropped).toEqual({ nodes: 0, edges: 0, parents: 1 });
+    expect(repaired.diagram.nodes.map((n) => [n.id, n.parentId])).toEqual([
+      ["a", undefined],
+      ["b", "a"],
+      ["nested", "b"],
+      ["screen", "nested"],
+    ]);
+    expect(enforceRules(repaired.diagram).diagram).toEqual(repaired.diagram);
+  });
+
   it("keeps a group's label and size, gives a group without a size the default frame, and drops connections to groups", () => {
     const { diagram, dropped } = enforceRules({
       nodes: [
@@ -164,4 +179,23 @@ describe("diagram rules (the save boundary)", () => {
       );
     }
   });
+});
+
+describe("Unicode at the save boundary", () => {
+  const crop = "a".repeat(199);
+  for (const [name, input, expected] of [
+    ["bisected pair", crop + "🌱", crop],
+    ["exact fit", "a".repeat(198) + "🌱", "a".repeat(198) + "🌱"],
+    ["pair outside", "a".repeat(200) + "🌱", "a".repeat(200)],
+    ["BMP overflow", "b".repeat(201), "b".repeat(200)],
+  ]) {
+    it("keeps complete characters on save and reopen for " + name, () => {
+      const source = { nodes: [card("a"), card("b")], edges: [edge("e", "a", "b", { label: input })] };
+      const { diagram } = enforceRules(source);
+      expect(diagram.edges[0].label).toBe(expected);
+      expect(source.edges[0].label).toBe(input);
+      const saved = serialize(diagram);
+      expect(enforceRules(JSON.parse(saved)).diagram.edges[0].label).toBe(expected);
+    });
+  }
 });
