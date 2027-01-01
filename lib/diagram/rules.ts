@@ -241,7 +241,9 @@ export function enforceRules(input: unknown): { diagram: Diagram; dropped: Dropp
     const seen = new Set([node.id]);
     for (let p = node.parentId; p !== undefined; p = byId.get(p)!.parentId) {
       if (seen.has(p)) {
-        cut(node);
+        // A repeated ancestor can be above this item. Only break the loop
+        // when visiting a member of it, so earlier descendants stay attached.
+        if (p === node.id) cut(node);
         break;
       }
       seen.add(p);

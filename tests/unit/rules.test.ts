@@ -99,6 +99,21 @@ describe("diagram rules (the save boundary)", () => {
     expect(order.indexOf("g2")).toBeLessThan(order.indexOf("in-g2"));
   });
 
+  it("keeps descendants attached when they precede a loop in the parent chain", () => {
+    const members = [card("screen", 10, 40, { parentId: "nested" }), group("nested", 20, 40, { parentId: "b" })];
+    const loop = [group("a", 0, 0, { parentId: "b" }), group("b", 0, 0, { parentId: "a" })];
+    const repaired = enforceRules({ nodes: [...members, ...loop], edges: [] });
+    expect(repaired).toEqual(enforceRules({ nodes: [...loop, ...members], edges: [] }));
+    expect(repaired.dropped).toEqual({ nodes: 0, edges: 0, parents: 1 });
+    expect(repaired.diagram.nodes.map((n) => [n.id, n.parentId])).toEqual([
+      ["a", undefined],
+      ["b", "a"],
+      ["nested", "b"],
+      ["screen", "nested"],
+    ]);
+    expect(enforceRules(repaired.diagram).diagram).toEqual(repaired.diagram);
+  });
+
   it("keeps a group's label and size, gives a group without a size the default frame, and drops connections to groups", () => {
     const { diagram, dropped } = enforceRules({
       nodes: [

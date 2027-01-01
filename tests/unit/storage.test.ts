@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STORAGE_KEY } from "@/lib/diagram/model";
 import { serialize } from "@/lib/diagram/rules";
 import { backup, BACKUP_KEY, migrate, readDiagram, writeDiagram } from "@/lib/diagram/storage";
-import { card, edge, MemoryStorage, PRODUCTION_EDGE, PRODUCTION_SAMPLE } from "./helpers";
+import { card, edge, group, MemoryStorage, PRODUCTION_EDGE, PRODUCTION_SAMPLE } from "./helpers";
 
 describe("autosave storage", () => {
   it("reads what the editor saved before this change (version 1, no version field) unchanged", () => {
@@ -41,6 +41,25 @@ describe("autosave storage", () => {
     for (const bad of [null, [], "x", { edges: [] }, { version: 0, nodes: [] }, { version: "2", nodes: [] }]) {
       expect(migrate(bad)).toBeNull();
     }
+  });
+
+  it("recovers a self-parented group without detaching its card on the next save", () => {
+    const storage = new MemoryStorage();
+    const nodes = [card("screen", 16, 36, { parentId: "g" }), group("g", 0, 0, { parentId: "g" })];
+    const original = JSON.stringify({ nodes, edges: [] });
+    storage.setItem(STORAGE_KEY, original);
+    const loaded = readDiagram(storage);
+    expect(loaded.status).toBe("loaded");
+    if (loaded.status !== "loaded") return;
+    expect(loaded.dropped.parents).toBe(1);
+    expect(storage.getItem(BACKUP_KEY)).toBe(original);
+    expect(writeDiagram(storage, serialize(loaded.diagram))).toBe(true);
+    const reopened = readDiagram(storage);
+    expect(reopened.status).toBe("loaded");
+    if (reopened.status !== "loaded") return;
+    expect(reopened.diagram.nodes.find((n) => n.id === "screen")!.parentId).toBe("g");
+    expect(reopened.dropped).toEqual({ nodes: 0, edges: 0 });
+    expect(reopened.backup).toBeNull();
   });
 
   it("keeps unreadable data in a backup key instead of losing it", () => {
